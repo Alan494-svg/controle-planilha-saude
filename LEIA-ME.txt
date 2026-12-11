@@ -1,0 +1,20 @@
+CONTROLE DE PEDIDOS - PRODUTOS DE SAÚDE (VERSÃO 10 - PERFIS ADMIN E VISUALIZADOR)
+
+CONTAS DISPONÍVEIS (APENAS ESTAS DUAS)
+1. Administrador (acesso completo):
+   - Usuário padrão: admin
+   - Senha padrão: saude123
+2. Visualizador (somente consulta):
+   - Usuário padrão: visualizador
+   - Senha padrão: ver123
+
+O QUE CADA PERFIL PODE FAZER
+- Admin: cadastra/edita/exclui empresas e produtos, lança e estorna notas fiscais, importa/vincula/atualiza a planilha .xlsx e altera as senhas das duas contas em "Gerenciar acessos".
+- Visualizador: consulta empresas, produtos e saldos, planilha de saldos por empresa, histórico de notas fiscais e visão gráfica, além de imprimir/salvar PDF e baixar cópia do Excel (sem alterar dados).
+
+
+COMO COLOCAR O ÍCONE NA ÁREA DE TRABALHO
+1. Extraia todos os arquivos desta pasta (incluindo icone.ico e icone.png) em um local fixo no computador.
+2. Clique com o botão direito em index.html -> Enviar para -> Área de trabalho (criar atalho).
+3. Na Área de Trabalho, clique com o botão direito no atalho -> Propriedades -> Alterar Ícone...
+4. Clique em Procurar..., escolha o arquivo 'icone.ico' dentro da pasta extraída e confirme.

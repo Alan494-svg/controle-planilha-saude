@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Pedidos | Saúde</title>
+<link rel="icon" type="image/x-icon" href="icone.ico">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- TELA DE LOGIN -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <p class="login-eyebrow">ORGANIZAÇÃO DE COMPRAS E SALDOS • SAÚDE</p>
+    <h2>Acesso ao Sistema</h2>
+    <p class="login-subtitle">Entre com uma conta <strong>admin</strong> ou <strong>visualizador</strong> para acessar o sistema.</p>
+
+    <form id="loginForm" class="login-form">
+      <label>Usuário
+        <input type="text" id="loginUser" autocomplete="username" required placeholder="Digite seu usuário">
+      </label>
+      <label>Senha
+        <div class="password-wrap">
+          <input type="password" id="loginPassword" autocomplete="current-password" required placeholder="Digite sua senha">
+          <button type="button" class="toggle-pass-btn" id="btnTogglePass" title="Mostrar ou ocultar senha">Mostrar</button>
+        </div>
+      </label>
+      <label class="remember-row">
+        <input type="checkbox" id="rememberSession" checked>
+        <span>Manter sessão ativa neste navegador</span>
+      </label>
+      <div class="login-error" id="loginError" style="display:none;"></div>
+      <button type="submit" class="btn btn-primary login-submit-btn">Entrar no sistema</button>
+    </form>
+
+    <div class="login-default-box">
+      <span>Credenciais iniciais disponíveis:</span>
+      <code>Admin: <strong>admin</strong> / <strong>saude123</strong></code>
+      <code>Visualizador: <strong>visualizador</strong> / <strong>ver123</strong></code>
+      <small>O <strong>admin</strong> pode alterar a senha de qualquer uma dessas duas contas pelo botão <strong>Gerenciar acessos</strong> no topo.</small>
+    </div>
+  </div>
+</div>
+
+<!-- APLICAÇÃO PRINCIPAL -->
+<div id="appShell" style="display:none;">
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">ORGANIZAÇÃO DE COMPRAS E SALDOS</p>
+      <h1>Controle de Pedidos</h1>
+      <p class="subtitle">Empresas, produtos, categorias, notas fiscais multi-itens, gráficos e banco de dados direto em Excel.</p>
+    </div>
+    <div class="top-actions-col">
+      <div class="top-actions">
+        <span class="user-badge" id="activeUserBadge">Usuário: admin (ADMIN)</span>
+        <button class="btn btn-light" id="openAccessModalBtn" title="Alterar senhas das contas admin e visualizador">Gerenciar acessos</button>
+        <button class="btn btn-light" id="logoutBtn" title="Sair da conta atual">Sair</button>
+        <button class="btn btn-primary" id="linkExcelBtn" title="Escolher um arquivo .xlsx existente ou criar um novo como banco de dados">Vincular Excel (Banco de Dados)</button>
+        <button class="btn btn-light" id="syncFromExcelBtn" style="display:none;" title="Recarregar os dados que estão salvos no arquivo Excel vinculado">Recarregar do Excel</button>
+        <button class="btn btn-light" id="unlinkExcelBtn" style="display:none;" title="Desconectar o arquivo Excel">Desvincular</button>
+        <button class="btn btn-light" id="importBtn">Importar Excel</button>
+        <button class="btn btn-light" id="exportBtn">Baixar Cópia Excel</button>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+      </div>
+      <div class="db-status-bar" id="excelDbStatus">
+        <span class="status-dot offline" id="excelStatusDot"></span>
+        <span id="excelStatusText">Modo navegador (localStorage). Clique em <strong>Vincular Excel (Banco de Dados)</strong> para salvar direto em uma planilha .xlsx.</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="viewer-banner" id="viewerBanner" style="display:none;">
+    <strong>Modo Visualizador (Somente Consulta):</strong> Você pode navegar por todas as abas, consultar saldos, visualizar gráficos, imprimir/salvar PDF e baixar cópia do Excel, mas cadastros, lançamentos, estornos e alterações no banco ficam bloqueados.
+  </div>
+
+  <main class="container">
+    <section class="stats">
+      <article class="stat-card"><span>Empresas</span><strong id="totalCompanies">0</strong><small>Fornecedores cadastrados</small></article>
+      <article class="stat-card"><span>Produtos</span><strong id="totalProducts">0</strong><small>Itens controlados</small></article>
+      <article class="stat-card"><span>Saldo restante (R$)</span><strong id="remainingValue">R$ 0,00</strong><small>Valor financeiro ainda disponível</small></article>
+      <article class="stat-card"><span>Itens em pedidos</span><strong id="totalOrders">0</strong><small>Lançamentos registrados</small></article>
+    </section>
+    <nav class="tabs">
+      <button class="tab active" data-tab="companies">Empresas</button>
+      <button class="tab" data-tab="products">Produtos e saldos</button>
+      <button class="tab" data-tab="spreadsheet">Planilha de saldos</button>
+      <button class="tab" data-tab="orders">Lançar pedido / nota</button>
+      <button class="tab" data-tab="history">Histórico de pedidos</button>
+      <button class="tab" data-tab="analytics">Visão gráfica</button>
+    </nav>
+
+    <!-- ABA EMPRESAS -->
+    <section class="panel tab-panel active" id="companies">
+      <div class="section-heading"><div><h2>Cadastro de empresas</h2><p>Cadastre cada fornecedor uma única vez.</p></div></div>
+      <form id="companyForm" class="form-grid admin-only-block">
+        <input type="hidden" id="companyEditId">
+        <label>Nome da empresa<input id="companyName" required placeholder="Razão social ou nome do fornecedor"></label>
+        <label>CNPJ (opcional)<input id="companyCnpj" placeholder="00.000.000/0000-00"></label>
+        <label>Contato / telefone (opcional)<input id="companyContact" placeholder="Telefone ou responsável"></label>
+        <label class="wide">Observações<input id="companyNotes" placeholder="Informações adicionais"></label>
+        <div class="form-actions wide"><button class="btn btn-primary" type="submit" id="companySaveBtn">Cadastrar empresa</button><button class="btn btn-light" type="button" id="companyClearBtn">Limpar</button></div>
+      </form>
+
+      <div class="bulk-bar admin-only-block" id="companyBulkBar" style="display:none;">
+        <span id="companySelectedCount">0 empresas selecionadas</span>
+        <div class="bulk-bar-actions">
+          <button type="button" class="btn btn-danger" id="btnBulkDeleteCompanies">Excluir selecionadas</button>
+          <button type="button" class="btn btn-light" id="btnCancelSelectCompanies">Desmarcar tudo</button>
+        </div>
+      </div>
+
+      <div class="table-wrap"><table><thead><tr><th class="col-check admin-only-col"><input type="checkbox" id="selectAllCompanies" title="Selecionar todas"></th><th>Empresa</th><th>CNPJ</th><th>Contato</th><th>Observações</th><th class="admin-only-col">Ações</th></tr></thead><tbody id="companyTable"></tbody></table><div class="empty" id="companyEmpty">Nenhuma empresa cadastrada.</div></div>
+    </section>
+
+    <!-- ABA PRODUTOS E SALDOS -->
+    <section class="panel tab-panel" id="products">
+      <div class="section-heading">
+        <div><h2>Cadastro de produtos e saldos</h2><p>O saldo inicial é a quantidade total disponível para pedir. Os pedidos lançados serão descontados automaticamente.</p></div>
+        <div class="mode-switch admin-only-block">
+          <button type="button" class="btn btn-light active-mode" id="btnModeSingle">Cadastro Individual</button>
+          <button type="button" class="btn btn-light" id="btnModeBatch">Cadastro em Lote (Excel)</button>
+        </div>
+      </div>
+
+      <div id="singleProductSection" class="admin-only-block">
+        <form id="productForm" class="form-grid">
+          <input type="hidden" id="productEditId">
+          <label>Empresa<select id="productCompany" required><option value="">Selecione uma empresa</option></select></label>
+          <label>Tipo / Categoria do produto<select id="productType" required></select></label>
+          <label>Nome do produto<input id="productName" required placeholder="Ex.: Luva de procedimento"></label>
+          <label>Unidade<select id="productUnit"><option>Unidade</option><option>Caixa</option><option>Pacote</option><option>Frasco</option><option>Kit</option><option>Rolo</option><option>Outro</option></select></label>
+          <label>Saldo inicial / contratado<input id="initialBalance" type="number" min="0" step="0.01" required placeholder="0"></label>
+          <label>Valor unitário (R$)<input id="productUnitPrice" type="number" min="0" step="0.01" required placeholder="0,00"></label>
+          <label>Saldo mínimo de alerta<input id="productMinimum" type="number" min="0" step="0.01" value="0"></label>
+          <label class="span-2">Observações<input id="productNotes" placeholder="Ex.: ata, contrato, período de vigência"></label>
+          <div class="form-actions wide"><button class="btn btn-primary" type="submit" id="productSaveBtn">Salvar produto</button><button class="btn btn-light" type="button" id="productClearBtn">Limpar</button></div>
+        </form>
+      </div>
+
+      <div id="batchProductSection" class="batch-box admin-only-block" style="display:none;">
+        <div class="batch-header">
+          <div>
+            <h3>Cadastro Rápido de Produtos em Lote</h3>
+            <p>Copie as linhas diretamente do Excel (Ctrl+C) e cole abaixo (Ctrl+V). Aceita colunas separadas por <strong>tabulação</strong> ou <strong>ponto e vírgula (;)</strong>.</p>
+          </div>
+          <button type="button" class="btn btn-light" id="btnBackToSingle">Voltar ao cadastro individual</button>
+        </div>
+
+        <div class="batch-defaults-grid">
+          <label>Empresa padrão para este lote (opcional se já estiver na 1ª coluna):
+            <select id="batchDefaultCompany">
+              <option value="">Usar coluna "Empresa" de cada linha (ou criar nova)</option>
+            </select>
+          </label>
+          <label>Tipo / Categoria padrão para este lote:
+            <select id="batchDefaultType"></select>
+          </label>
+        </div>
+
+        <div class="batch-instructions">
+          <strong>Ordem das colunas ao colar do Excel:</strong>
+          <code>1. Empresa (opcional se selecionada acima) &nbsp;|&nbsp; 2. Nome do produto &nbsp;|&nbsp; 3. Unidade &nbsp;|&nbsp; 4. Saldo inicial &nbsp;|&nbsp; 5. Valor unitário &nbsp;|&nbsp; 6. Saldo mínimo &nbsp;|&nbsp; 7. Observações &nbsp;|&nbsp; 8. Tipo (opcional)</code>
+          <small>Exemplo com empresa na 1ª coluna: <code>Empresa A &nbsp;&nbsp; Luva de procedimento &nbsp;&nbsp; Caixa &nbsp;&nbsp; 100 &nbsp;&nbsp; 25,50 &nbsp;&nbsp; 10 &nbsp;&nbsp; Tamanho M</code><br>
+          Exemplo selecionando a empresa acima: <code>Luva de procedimento &nbsp;&nbsp; Caixa &nbsp;&nbsp; 100 &nbsp;&nbsp; 25,50 &nbsp;&nbsp; 10 &nbsp;&nbsp; Tamanho M</code> (Cabeçalhos são ignorados automaticamente e o tipo selecionado acima será aplicado).</small>
+        </div>
+        <label class="wide">Cole aqui os dados da planilha:
+          <textarea id="batchInput" rows="8" placeholder="Empresa A&#9;Luva de procedimento&#9;Caixa&#9;100&#9;25,50&#9;10&#9;Tamanho M&#10;Empresa A&#9;Máscara cirúrgica&#9;Caixa&#9;200&#9;18,00&#9;20&#9;Descartável&#10;Empresa B&#9;Seringa 10ml&#9;Unidade&#9;500&#9;1,20&#9;50&#9;Sem agulha"></textarea>
+        </label>
+        <div class="batch-footer">
+          <span class="batch-counter" id="batchLineCounter">0 linhas preenchidas</span>
+          <div class="form-actions">
+            <button type="button" class="btn btn-primary" id="btnBatchSubmit">Cadastrar todos os produtos</button>
+            <button type="button" class="btn btn-light" id="btnBatchClear">Limpar lista</button>
+          </div>
+        </div>
+        <div id="batchFeedback" class="batch-feedback" style="display:none;"></div>
+      </div>
+
+      <div class="filters filters-3">
+        <input id="productSearch" placeholder="Pesquisar produto ou empresa...">
+        <select id="productCompanyFilter"><option value="">Todas as empresas</option></select>
+        <select id="productTypeFilter"><option value="">Todos os tipos</option></select>
+      </div>
+
+      <div class="bulk-bar admin-only-block" id="productBulkBar" style="display:none;">
+        <span id="productSelectedCount">0 produtos selecionados</span>
+        <div class="bulk-bar-actions">
+          <button type="button" class="btn btn-danger" id="btnBulkDeleteProducts">Excluir selecionados</button>
+          <button type="button" class="btn btn-light" id="btnCancelSelectProducts">Desmarcar tudo</button>
+        </div>
+      </div>
+
+      <div class="table-wrap"><table><thead><tr><th class="col-check admin-only-col"><input type="checkbox" id="selectAllProducts" title="Selecionar todos os visíveis"></th><th>Empresa</th><th>Tipo</th><th>Produto</th><th>Unidade</th><th>Saldo inicial</th><th>Qtd. pedida</th><th>Saldo restante</th><th>Valor unitário</th><th>Valor restante</th><th>Situação</th><th class="admin-only-col">Ações</th></tr></thead><tbody id="productTable"></tbody></table><div class="empty" id="productEmpty">Nenhum produto cadastrado.</div></div>
+    </section>
+
+    <!-- ABA PLANILHA DE SALDOS POR EMPRESA -->
+    <section class="panel tab-panel" id="spreadsheet">
+      <div class="section-heading">
+        <div>
+          <h2>Planilha de saldos por empresa</h2>
+          <p>Visualização organizada em planilha com tabelas separadas por empresa, saldo restante e valores para consulta rápida antes de pedir.</p>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-light" id="btnExpandAllSpreadsheets">Expandir todas</button>
+          <button type="button" class="btn btn-light" id="btnCollapseAllSpreadsheets">Recolher todas</button>
+          <button type="button" class="btn btn-secondary" id="btnPrintSpreadsheet">Imprimir / Salvar PDF</button>
+        </div>
+      </div>
+
+      <div class="filters filters-4">
+        <input id="sheetSearch" placeholder="Pesquisar produto, observação ou empresa...">
+        <select id="sheetCompanyFilter"><option value="">Todas as empresas</option></select>
+        <select id="sheetTypeFilter"><option value="">Todos os tipos</option></select>
+        <select id="sheetStatusFilter">
+          <option value="">Todas as situações</option>
+          <option value="available">Disponível (acima do mínimo)</option>
+          <option value="low">Saldo baixo / no mínimo</option>
+          <option value="with-balance">Apenas com saldo restante &gt; 0</option>
+        </select>
+      </div>
+
+      <div class="sheet-summary-strip" id="sheetSummaryStrip">
+        <div class="sheet-mini-kpi"><span>Empresas exibidas</span><strong id="sheetCompanyCount">0</strong></div>
+        <div class="sheet-mini-kpi"><span>Produtos exibidos</span><strong id="sheetProductCount">0</strong></div>
+        <div class="sheet-mini-kpi"><span>Saldo restante total (R$)</span><strong id="sheetRemainingTotal">R$ 0,00</strong></div>
+        <div class="sheet-mini-kpi alert"><span>Itens com saldo baixo</span><strong id="sheetLowCount">0</strong></div>
+      </div>
+
+      <div id="spreadsheetContainer" class="spreadsheet-groups"></div>
+      <div class="empty" id="spreadsheetEmpty" style="display:none;">Nenhum produto encontrado para os filtros selecionados.</div>
+    </section>
+
+    <!-- ABA LANÇAR PEDIDO / NOTA MULTI-ITENS -->
+    <section class="panel tab-panel" id="orders">
+      <div class="section-heading"><div><h2>Lançar pedido / nota fiscal (vários produtos)</h2><p>Informe os dados da nota fiscal, filtre por tipo ou digite na caixa de produto para pesquisar e selecionar facilmente.</p></div></div>
+      <div class="notice viewer-only-notice" id="ordersViewerNotice" style="display:none;">
+        Esta aba é exclusiva para o perfil <strong>admin</strong>. Como <strong>visualizador</strong>, você pode consultar os dados em <em>Produtos e saldos</em>, <em>Planilha de saldos</em>, <em>Histórico de pedidos</em> e <em>Visão gráfica</em>.
+      </div>
+      <form id="orderForm" class="admin-only-block">
+        <div class="form-grid">
+          <label>Empresa<select id="orderCompany" required><option value="">Selecione uma empresa</option></select></label>
+          <label>Número da nota fiscal<input id="invoiceNumber" required placeholder="Ex.: 000123"></label>
+          <label>Data da nota fiscal<input id="invoiceDate" type="date" required></label>
+          <label class="wide">Observações gerais da nota (opcional)<input id="orderNotes" placeholder="Ex.: número do empenho, entrega parcial ou referência"></label>
+        </div>
+
+        <div class="order-items-box">
+          <div class="order-items-header">
+            <div>
+              <h3>Itens desta Nota Fiscal</h3>
+              <p>Filtre por tipo e digite o nome direto na caixa do produto para buscar e escolher.</p>
+            </div>
+            <div class="order-search-filters">
+              <label>Filtrar por tipo:
+                <select id="orderTypeFilter"><option value="">Todos os tipos</option></select>
+              </label>
+            </div>
+          </div>
+
+          <div class="order-add-row">
+            <label>Produto (<span id="orderProductMatchCount">0</span> disponíveis)
+              <div class="product-picker-wrap">
+                <input type="text" id="orderProductSearch" list="orderProductDatalist" autocomplete="off" placeholder="Selecione primeiro a empresa">
+                <datalist id="orderProductDatalist"></datalist>
+                <button type="button" class="picker-toggle-btn" id="btnToggleProductList" title="Mostrar/ocultar lista completa">▼</button>
+                <div class="product-dropdown-list" id="orderProductDropdown" style="display:none;"></div>
+              </div>
+            </label>
+            <label>Quantidade
+              <input id="orderQuantity" type="number" min="0.01" step="0.01" placeholder="0">
+            </label>
+            <label>Valor unitário (R$)
+              <input id="orderPrice" type="number" min="0" step="0.01" placeholder="0,00">
+            </label>
+            <label>Subtotal do item
+              <input id="orderItemSubtotal" readonly value="R$ 0,00">
+            </label>
+            <div class="order-add-btn-wrap">
+              <button type="button" class="btn btn-secondary" id="btnAddOrderItem">+ Adicionar item na nota</button>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-top:14px;">
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>Produto</th>
+                  <th>Unidade</th>
+                  <th>Quantidade</th>
+                  <th>Valor unitário</th>
+                  <th>Subtotal</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="draftOrderItemsTable"></tbody>
+            </table>
+            <div class="empty" id="draftOrderItemsEmpty">Nenhum produto adicionado ainda nesta nota. Escolha um produto na caixa acima e clique em "+ Adicionar item na nota".</div>
+          </div>
+
+          <div class="order-grand-total-bar">
+            <span id="draftItemsCount">0 itens na nota</span>
+            <div>Total Geral da Nota: <strong id="orderTotal">R$ 0,00</strong></div>
+          </div>
+        </div>
+
+        <div class="form-actions wide" style="margin-top:16px;">
+          <button class="btn btn-primary" type="submit">Registrar nota fiscal completa</button>
+          <button class="btn btn-light" type="button" id="orderClearBtn">Limpar nota</button>
+        </div>
+      </form>
+      <div class="notice admin-only-block" style="margin-top:16px;">Atenção: o lançamento reduz o saldo de cada produto incluído na nota. Confira empresa, nota fiscal e quantidades antes de salvar. Para corrigir um lançamento, exclua-o no histórico; o saldo será devolvido automaticamente.</div>
+    </section>
+
+    <!-- ABA HISTÓRICO DE PEDIDOS (ORGANIZADO POR NOTAS DE PEDIDOS) -->
+    <section class="panel tab-panel" id="history">
+      <div class="section-heading">
+        <div>
+          <h2>Histórico de notas de pedidos</h2>
+          <p>Os pedidos ficam agrupados por nota fiscal. Abra cada nota para conferir ou estornar itens específicos, ou estorne a nota inteira.</p>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-light" id="btnExpandAllNotes">Expandir notas</button>
+          <button type="button" class="btn btn-light" id="btnCollapseAllNotes">Recolher notas</button>
+        </div>
+      </div>
+      <div class="filters filters-4">
+        <input id="orderSearch" placeholder="Pesquisar nota, produto ou empresa...">
+        <select id="historyCompanyFilter"><option value="">Todas as empresas</option></select>
+        <select id="historyTypeFilter"><option value="">Todos os tipos</option></select>
+        <input id="dateFilter" type="month" aria-label="Filtrar por mês">
+      </div>
+
+      <div class="bulk-bar admin-only-block" id="orderBulkBar" style="display:none;">
+        <span id="orderSelectedCount">0 notas selecionadas</span>
+        <div class="bulk-bar-actions">
+          <button type="button" class="btn btn-danger" id="btnBulkDeleteOrders">Excluir / estornar notas selecionadas</button>
+          <button type="button" class="btn btn-light" id="btnCancelSelectOrders">Desmarcar tudo</button>
+        </div>
+      </div>
+
+      <div id="invoiceHistoryContainer" class="invoice-history-list"></div>
+      <div class="empty" id="orderEmpty">Nenhuma nota de pedido registrada.</div>
+    </section>
+
+    <!-- ABA VISÃO GRÁFICA -->
+    <section class="panel tab-panel" id="analytics">
+      <div class="section-heading">
+        <div><h2>Visão gráfica e resumo executivo</h2><p>Acompanhe de forma rápida os saldos financeiros, quantidades, distribuição por empresa e por tipo de produto.</p></div>
+        <div class="analytics-filter-wrap">
+          <label>Filtrar gráficos por tipo:
+            <select id="analyticsTypeFilter"><option value="">Todos os tipos</option></select>
+          </label>
+        </div>
+      </div>
+
+      <section class="analytics-kpis">
+        <article class="kpi-box">
+          <span>Saldo Inicial Total (R$)</span>
+          <strong id="kpiInitialValue">R$ 0,00</strong>
+          <small>Valor total contratado/inicial</small>
+        </article>
+        <article class="kpi-box">
+          <span>Total Já Pedido (R$)</span>
+          <strong id="kpiUsedValue">R$ 0,00</strong>
+          <small>Valor consumido em notas</small>
+        </article>
+        <article class="kpi-box">
+          <span>Saldo Restante (R$)</span>
+          <strong id="kpiRemainingValue">R$ 0,00</strong>
+          <small>Valor disponível para pedir</small>
+        </article>
+        <article class="kpi-box alert-kpi">
+          <span>Produtos com Saldo Baixo</span>
+          <strong id="kpiLowStockCount">0</strong>
+          <small>Itens no limite ou abaixo do mínimo</small>
+        </article>
+      </section>
+
+      <div class="charts-grid">
+        <article class="chart-card">
+          <div class="chart-card-head">
+            <h3>Saldo Restante vs. Valor Pedido por Empresa (R$)</h3>
+            <span>Comparativo financeiro por fornecedor</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chartByCompany"></canvas>
+          </div>
+        </article>
+
+        <article class="chart-card">
+          <div class="chart-card-head">
+            <h3>Saldo Restante por Tipo de Produto (R$)</h3>
+            <span>Distribuição entre categorias de saúde</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chartByType"></canvas>
+          </div>
+        </article>
+
+        <article class="chart-card">
+          <div class="chart-card-head">
+            <h3>Quantidade de Produtos por Tipo</h3>
+            <span>Volume de itens cadastrados em cada categoria</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chartCountByType"></canvas>
+          </div>
+        </article>
+
+        <article class="chart-card">
+          <div class="chart-card-head">
+            <h3>Situação do Saldo dos Produtos</h3>
+            <span>Itens disponíveis vs. saldo baixo / esgotado</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chartStockStatus"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <div class="summary-table-block">
+        <h3>Resumo Detalhado por Tipo de Produto</h3>
+        <div class="table-wrap">
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th>Tipo / Categoria</th>
+                <th>Qtd. Produtos</th>
+                <th>Saldo Inicial (R$)</th>
+                <th>Valor Pedido (R$)</th>
+                <th>Saldo Restante (R$)</th>
+                <th>Itens Saldo Baixo</th>
+              </tr>
+            </thead>
+            <tbody id="analyticsTypeSummaryTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <p class="footnote">Quando vinculado, o sistema grava automaticamente todas as alterações direto na sua planilha Excel (.xlsx).</p>
+  </main>
+</div>
+
+<!-- Modal Gerenciar Acessos (Admin e Visualizador) -->
+<div class="modal-backdrop" id="accessModal" style="display:none;">
+  <div class="modal-card">
+    <h3>Gerenciar Acessos (Admin e Visualizador)</h3>
+    <p class="modal-subtitle">O sistema possui apenas duas contas fixas: <strong>admin</strong> (acesso completo) e <strong>visualizador</strong> (somente leitura e consulta).</p>
+
+    <div class="access-accounts-grid">
+      <form id="adminAccountForm" class="access-card">
+        <div class="access-card-top">
+          <h4>Conta Administrador</h4>
+          <span class="role-pill admin-pill">ADMIN</span>
+        </div>
+        <label>Usuário
+          <input type="text" id="adminUsernameInput" required placeholder="admin">
+        </label>
+        <label>Senha (mínimo 4 caracteres)
+          <input type="password" id="adminPasswordInput" required minlength="4" placeholder="Digite a senha do admin">
+        </label>
+        <button type="submit" class="btn btn-primary">Salvar conta Admin</button>
+      </form>
+
+      <form id="viewerAccountForm" class="access-card">
+        <div class="access-card-top">
+          <h4>Conta Visualizador</h4>
+          <span class="role-pill viewer-pill">VISUALIZADOR</span>
+        </div>
+        <label>Usuário
+          <input type="text" id="viewerUsernameInput" required placeholder="visualizador">
+        </label>
+        <label>Senha (mínimo 4 caracteres)
+          <input type="password" id="viewerPasswordInput" required minlength="4" placeholder="Digite a senha do visualizador">
+        </label>
+        <button type="submit" class="btn btn-secondary">Salvar conta Visualizador</button>
+      </form>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-light" id="btnCloseAccessModal">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Vínculo / Criação do Banco de Dados Excel -->
+<div class="modal-backdrop" id="excelDbModal" style="display:none;">
+  <div class="modal-card">
+    <h3>Banco de Dados em Arquivo Excel (.xlsx)</h3>
+    <p class="modal-subtitle">Escolha como você deseja conectar sua planilha principal. A partir do vínculo, <strong>toda alteração feita no sistema será gravada automaticamente nesse arquivo</strong>.</p>
+    <div class="excel-choice-grid">
+      <div class="excel-choice-card">
+        <h4>1. Criar nova planilha banco de dados</h4>
+        <p>Cria um arquivo <code>banco_pedidos_saude.xlsx</code> no seu computador já com todos os dados atuais do sistema e passa a atualizá-lo automaticamente.</p>
+        <button type="button" class="btn btn-primary" id="btnCreateNewExcelDb">Criar e vincular nova planilha</button>
+      </div>
+      <div class="excel-choice-card">
+        <h4>2. Abrir planilha Excel já existente</h4>
+        <p>Seleciona uma planilha <code>.xlsx</code> que você já usa como banco de dados para carregar seus dados e continuar salvando nela.</p>
+        <button type="button" class="btn btn-secondary" id="btnOpenExistingExcelDb">Selecionar planilha existente</button>
+      </div>
+    </div>
+    <div class="notice" style="margin-top:14px;">
+      <strong>Importante:</strong> Evite deixar esse arquivo <code>.xlsx</code> aberto no programa Microsoft Excel enquanto estiver lançando pedidos aqui, pois o Windows bloqueia a gravação automática quando o arquivo está aberto em outro programa.
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-light" id="btnCloseExcelModal">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Confirmação do Cadastro em Lote -->
+<div class="modal-backdrop" id="batchModal" style="display:none;">
+  <div class="modal-card">
+    <h3>Confirmar Cadastro em Lote</h3>
+    <p class="modal-subtitle">Confira o resumo da leitura antes de gravar os produtos no sistema:</p>
+    <div class="modal-summary-grid">
+      <div class="summary-item"><span>Linhas encontradas</span><strong id="mTotalFound">0</strong></div>
+      <div class="summary-item ok-box"><span>Produtos válidos</span><strong id="mValidCount">0</strong></div>
+      <div class="summary-item info-box"><span>Empresas novas</span><strong id="mNewCompanies">0</strong></div>
+      <div class="summary-item err-box"><span>Linhas com erro / duplicadas</span><strong id="mErrorCount">0</strong></div>
+    </div>
+    <div id="mNewCompaniesList" class="modal-detail-box" style="display:none;"></div>
+    <div id="mErrorsList" class="modal-detail-box err-list" style="display:none;"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-light" id="mCancelBtn">Cancelar e revisar</button>
+      <button type="button" class="btn btn-primary" id="mConfirmBtn">Confirmar e cadastrar válidos</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body></html>
