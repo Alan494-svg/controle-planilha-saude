@@ -1,0 +1,21 @@
+CONTROLE DE PEDIDOS - PRODUTOS DE SAÚDE (COM BANCO DE LOGINS SUPABASE)
+
+1. COMO CONFIGURAR O BANCO DE DADOS DE LOGINS NO SUPABASE
+   a) Acesse https://supabase.com, crie um projeto gratuito (ex.: controle-pedidos-saude).
+   b) No menu lateral esquerdo, clique em "SQL Editor" -> "+ New query".
+   c) Abra o arquivo "supabase_logins.sql" desta pasta, copie todo o conteúdo, cole no SQL Editor e clique em "RUN".
+      - Isso cria a tabela exclusiva "usuarios_acesso" com senhas criptografadas (bcrypt) e o administrador inicial:
+        Login: admin
+        Senha: saude123
+   d) No menu lateral do Supabase, clique na engrenagem "Project Settings" -> "API".
+   e) Copie a "Project URL" e a chave "anon public".
+   f) Abra o arquivo "supabase-config.js" desta pasta no Bloco de Notas e cole os dois valores dentro das aspas (ou clique no botão "⚙ Banco de Logins" na própria tela de login).
+
+2. COMO CRIAR O LOGIN DE CADA PESSOA
+   - Entre no sistema com sua conta de Administrador (admin / saude123).
+   - No topo da tela, clique em "Gerenciar logins".
+   - Preencha o Nome da pessoa, o Login inicial, a Senha inicial e escolha o perfil (Visualizador ou Administrador), depois clique em "Criar login".
+
+3. COMO CADA PESSOA TROCA SEU PRÓPRIO LOGIN E SENHA QUANDO QUISER
+   - Após entrar no sistema com o login dela, a pessoa clica no botão "Meu login / senha" no topo da tela.
+   - Ela digita a senha atual, escolhe o novo login (usuário) e/ou a nova senha e salva. A alteração passa a valer na hora para qualquer computador.
